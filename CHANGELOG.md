@@ -7,6 +7,7 @@
 - boomi-api-gateway: add GraphQL helper `agw_graphql` and gateway resolver `agw_resolve_gateway` to `agw-common.sh`. Endpoint is `${BOOMI_API_URL}/graphql`; requires the `X-Account` header.
 - Add `.claude-plugin/marketplace.json` so the repo installs as a local marketplace (`bc-apim@bc-apim-forked`); bump plugin version to 0.0.3; add an install section to the README.
 - Verified live against one account: gateway list and environment list (read-only), gateway-scoped create, list, and delete of a test application.
+- boomi-api-gateway: document that gateway targeting on applications is create-only (GraphQL `DeployedApiApplicationUpdateInput` has no `gatewayId`, confirmed by schema introspection). Moving an application requires delete and recreate, which deletes its API keys. `agw-application.sh update` now prints a WARN.
 
 ## 0.0.2
 

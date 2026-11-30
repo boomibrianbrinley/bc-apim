@@ -19,6 +19,7 @@ Subcommands:
                                       required: applicationName; optional: companyName, companyWebsite, contactName, contactEmail, contactPhone, description, notes, enabled
                                       --gateway targets the application at one gateway (GraphQL); omit for the account-level REST create
   update <application-id> <json-file|json-string>
+                                      cannot change gateway targeting (GraphQL update input has no gatewayId); see WARN on run
   delete <application-id>
 
 Credentials from .env: BOOMI_USERNAME, BOOMI_API_TOKEN, BOOMI_ACCOUNT_ID; BOOMI_API_URL optional.
@@ -94,6 +95,10 @@ case "$sub" in
   update)
     need "${2:-}" "Need <application-id> <json-file|json-string>"
     json_body "$2"
+    echo "WARN: update cannot change gateway targeting (the GraphQL update input has no gatewayId). To move an application, delete and recreate it; deleting an application also deletes its API keys." >&2
+    if jq -e 'has("gatewayId")' "$BODY_FILE" >/dev/null 2>&1; then
+      echo "WARN: gatewayId in the body will not change gateway targeting and is ignored by update." >&2
+    fi
     agw_api -X POST -H "Content-Type: application/json" --data-binary "@$BODY_FILE" "$(agw_url "Application/$1/update")" ;;
   delete)
     need "${1:-}" "Need <application-id>"

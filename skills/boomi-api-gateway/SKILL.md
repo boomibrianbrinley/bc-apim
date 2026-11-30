@@ -32,7 +32,7 @@ Run any script with `--help` to confirm required credentials; there is no separa
 | Object | Purpose | Key fields |
 |---|---|---|
 | Plan | Quota and rate-limit definition attached to a deployment. | `name`, `maxMessageSize`, `rateLimit`/`rateLimitUnit`, `quotaLimit`/`quotaLimitUnit`, `status` ENABLED/DISABLED |
-| Application | Consumer identity holding API keys. | `applicationName`, `companyName`, `contactEmail`, `enabled`, `deleted` |
+| Application | Consumer identity holding API keys. | `applicationName`, `companyName`, `contactEmail`, `enabled`, `deleted`; optional `gatewayId` (set at create only, see below) |
 | ApiKey | One key: one Application, one API, one environment, one Plan. | `apiId`, `applicationId`, `environmentId`, `planId` (omit for pending), `key`, `enabled` |
 | KeyCallCount | Usage/analytics for a key, QUERY-only. | `apiKey`, `timeBlock`, `httpStatus`, `environmentId`, `count` |
 | PublishedApi | Resolves a deployment's live endpoint URLs, QUERY-only. | `environmentId`, `atomId`, `componentId`, `rest`/`soap11`/`soap12`/`odata2` |
@@ -51,6 +51,8 @@ Read `references/concept_model.md` for relationships, limits precedence, and the
 **Create and attach a Plan.** `agw-plan.sh create` (required: `name`), then `agw-deployment.sh add-plan <component-id> <environment-id> <plan-id>` to attach it to a deployment. A deployment needs an Authentication Source before a Plan can be added. A Plan attached to a deployment cannot be deleted until it is detached. **Detaching has no working API path — `agw-deployment.sh remove-plan` is non-functional; detach a Plan from a deployment in the platform UI instead** (Deployed APIs > Plans tab).
 
 **Register a consumer.** `agw-application.sh create` (required: `applicationName`), then `agw-key.sh create` with `apiId`, `environmentId`, `applicationId`, and `planId`. Create succeeds even if that Plan isn't yet attached to the deployment, but a later `agw-key.sh update` referencing it then fails with `500 "...plan... is not available to the deployment..."` — attach the Plan first with `agw-deployment.sh add-plan` to avoid this. Omitting `planId` leaves the key pending until an attached Plan is set with `agw-key.sh update`. **To move a key to a different (already-attached) Plan, send the new `planId` explicitly in an update — this works immediately.** There is no way to send a key back to pending once a Plan is set: `planId: null`/`""` is accepted but silently ignored.
+
+**Gateway-scoped applications.** `agw-application.sh create --gateway <id|name>` creates the application through GraphQL with `gatewayId` set, and `list --gateway` returns only applications targeted at that gateway. Without `--gateway`, create is the account-level REST call, which has no gateway field. **Gateway binding is set at create time only.** The GraphQL update input has no `gatewayId`, and `agw-application.sh update` always uses REST, so an application cannot be moved between a gateway and the account level. To change it, delete and recreate the application. Deleting an application also deletes its API keys, so every consumer must be issued new keys. Treat that as a migration, not a move.
 
 **Look up a live endpoint.** `agw-published-api.sh list --environmentId <id> --componentId <id>` returns the deployment's REST/SOAP/OData URLs to hand to a consumer.
 
@@ -74,7 +76,7 @@ Plan create. Only `name` is required. Update needs this same shape plus `planId`
 ```json
 {"applicationName": "newApp", "companyName": "Acme", "contactName": "Jane", "contactEmail": "jane@example.com", "contactPhone": "", "companyWebsite": "", "description": "", "notes": ""}
 ```
-Application create. Only `applicationName` is required. Update needs this same shape plus `applicationId` matching the URL id; `applicationName` stays required on update too, and any other field you omit is cleared.
+Application create. Only `applicationName` is required. Add `--gateway <id|name>` to the create call to target a gateway. Update needs this same shape plus `applicationId` matching the URL id; `applicationName` stays required on update too, and any other field you omit is cleared. The update body has no gateway field, so `update` cannot change gateway targeting.
 
 ```json
 {"apiId": "<api-id>", "environmentId": "<env-id>", "applicationId": "<application-id>", "planId": "<plan-id>"}

@@ -21,7 +21,7 @@ Object-name casing in the URL path is **not consistent** across objects — this
 | Object | Path segment | Verbs |
 |---|---|---|
 | Plan | `plan` | GET `plan/{id}`, QUERY `plan/query`, CREATE `plan/`, UPDATE `plan/{id}/update` (POST, not PUT), DELETE `plan/{id}`, usage `plan/{id}/usage` |
-| Application | `Application` | GET/QUERY/CREATE/UPDATE/DELETE, same shape as Plan |
+| Application | `Application` | GET/QUERY/CREATE/UPDATE/DELETE, same shape as Plan. Gateway-scoped variant is GraphQL only: `deployedApiApplicationCreate` (input accepts `gatewayId`), `deployedApiApplications(filter: {gatewayId})` (list), `deployedApiApplicationUpdate` (input has no `gatewayId`), `deployedApiApplicationDelete` |
 | ApiKey | `apiKey` | GET/QUERY/CREATE/UPDATE/DELETE |
 | KeyCallCount | `KeyCallCount` | QUERY only |
 | PublishedApi | `PublishedApi` | QUERY only |
@@ -36,6 +36,8 @@ Object-name casing in the URL path is **not consistent** across objects — this
 There is no verb-namespaced UPDATE (`PUT`) anywhere in this API family: every object updates via `POST .../{id}/update`. This differs from API Control Plane's convention (`PUT` for update), so do not copy that assumption when extending these scripts.
 
 Update is a full replace on Plan, Application, AuthenticationSourceGroup, and AuthenticationSourceUser: the request body must include the object's own id field matching the URL id (its absence returns `400 "URL ID ... does not match ... ID null"`), and any field left out of the body is cleared — or, for booleans, reset to a server-side default; AuthenticationSourceUser's `enabled` flips to `true` on omission even when it was `false` before — rather than preserved from its prior value. AuthenticationSourceRole exposes the same `POST .../{id}/update` shape but is not independently verified; treat it as full-replace too until proven otherwise. Scripts and skill content must treat every object's update as "send the complete desired object," never "send only the fields that changed" — **except the one ApiKey exception documented below.**
+
+**Gateway targeting on Application is create-only.** `gatewayId` exists on `DeployedApiApplicationCreateInput` and not on `DeployedApiApplicationUpdateInput` (verified by GraphQL schema introspection against a live account). No update path can change it. Moving an application means delete and recreate, which cascades to delete its API keys.
 
 ApiKey has no separate id field in its CREATE/GET response — the `key` value itself (a UUID) is the id used in `apiKey/{id}` URLs for GET, UPDATE, and DELETE.
 
